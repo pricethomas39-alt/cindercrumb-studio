@@ -88,6 +88,50 @@ footer {
   color: #8f809e;
   font-size: 12px;
 }
+
+.preset-note { color: #c5b8d2; line-height: 1.6; font-size: 15px; }
+.presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 14px 0 6px;
+}
+.preset {
+  min-height: 62px;
+  padding: 14px 10px;
+  border-radius: 12px;
+  border: 1px solid #65427f;
+  background: #100d18;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.preset.active {
+  border: 3px solid #ce8aff;
+  background: #302044;
+}
+.preset.wide { grid-column: 1 / -1; }
+#finalPrompt {
+  min-height: 84px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #d8c9ea;
+}
+button.copy {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 10px;
+  padding: 13px;
+  background: #302044;
+  border: 1px solid #a64de0;
+  border-radius: 10px;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
 @media(max-width: 420px) {
   .grid { grid-template-columns: 1fr 1fr; }
 }
@@ -138,11 +182,27 @@ footer {
   <section class="panel">
     <h2 id="studioTitle">Portrait Studio</h2>
 
+
+    <h3>RPG presets</h3>
+    <p class="preset-note">
+      Pick one and the game style is added for you.
+      Just type the idea, like <b>chapel hill</b>.
+    </p>
+
+    <div class="presets">
+      <button type="button" class="preset active" onclick="choosePreset('', this)">No preset</button>
+      <button type="button" class="preset" onclick="choosePreset('RPG Hex', this)">⬡ RPG Hex</button>
+      <button type="button" class="preset" onclick="choosePreset('Buildings', this)">🏠 Buildings</button>
+      <button type="button" class="preset" onclick="choosePreset('Trees &amp; Props', this)">🌲 Trees &amp; Props</button>
+      <button type="button" class="preset" onclick="choosePreset('Characters', this)">🧙 Characters</button>
+      <button type="button" class="preset" onclick="choosePreset('Map Art', this)">🗺️ Map Art</button>
+    </div>
+
     <label for="prompt">Describe what you want to create</label>
-    <textarea id="prompt" placeholder="Describe your idea here..."></textarea>
+    <textarea id="prompt" placeholder="Describe your idea here..." oninput="updateFinalPrompt()"></textarea>
 
     <label for="style">Creative style</label>
-    <select id="style">
+    <select id="style" onchange="updateFinalPrompt()">
       <option>Photorealistic</option>
       <option>Cinematic</option>
       <option>Cyberpunk</option>
@@ -152,12 +212,17 @@ footer {
     </select>
 
     <label for="ratio">Image shape</label>
-    <select id="ratio">
+    <select id="ratio" onchange="updateFinalPrompt()">
       <option>Square</option>
       <option>Portrait</option>
       <option>Landscape</option>
       <option>Wide screen</option>
     </select>
+
+
+    <label for="finalPrompt">Final prompt that will be sent</label>
+    <textarea id="finalPrompt" readonly placeholder="Pick a preset and type an idea. The full prompt will show here."></textarea>
+    <button type="button" class="copy" onclick="copyFinalPrompt()">Copy final prompt</button>
 
     <button class="generate" onclick="createPrompt()">
       ✨ Prepare My Creation
@@ -185,8 +250,109 @@ function choose(studio, button) {
   });
 
   button.classList.add("active");
+  updateFinalPrompt();
 }
 
+
+
+let selectedPreset = "";
+
+const STYLE_LOCK =
+  "Painterly old-school RPG, visible oil brush strokes, " +
+  "Welsh steampunk medieval, colours strictly ink dusk, umber shadow, " +
+  "valley moss, sage willow, ochre clay, burnished brass, ember amber, " +
+  "candle cream, muted dusk light, isometric view, detailed, " +
+  "richly textured, intricate, no bright cartoon green, no people, " +
+  "no text, no letters, no numbers, no UI, not polygonal, " +
+  "not cartoon, not 3D render";
+
+const STYLE_LOCK_PEOPLE =
+  "Painterly old-school RPG, visible oil brush strokes, " +
+  "Welsh steampunk medieval, colours strictly ink dusk, umber shadow, " +
+  "valley moss, sage willow, ochre clay, burnished brass, ember amber, " +
+  "candle cream, muted dusk light, isometric view, detailed, " +
+  "richly textured, intricate, no bright cartoon green, " +
+  "no text, no letters, no numbers, no UI, not polygonal, " +
+  "not cartoon, not 3D render";
+
+const PRESET_EXAMPLES = {
+  "RPG Hex": "Example: chapel hill with graveyard and brass lanterns",
+  "Buildings": "Example: stone cottage, timber inn, smithy with glowing forge",
+  "Trees & Props": "Example: droopy willow, pine tree, barrels, brass lantern, signpost",
+  "Characters": "Example: dwarf smith with brass goggles and a big hammer",
+  "Map Art": "Example: Welsh valley village, market square, river and stone bridge"
+};
+
+function buildPresetPrompt(preset, idea) {
+  if (preset === "RPG Hex") {
+    return "Painterly old-school RPG hexagon diorama island, " +
+      "isometric view, " + idea + ", " + STYLE_LOCK;
+  }
+  if (preset === "Buildings") {
+    return "Painterly old-school RPG game asset sheet on plain dark " +
+      "background, Welsh steampunk medieval village buildings in a " +
+      "neat grid, " + idea + ", " + STYLE_LOCK;
+  }
+  if (preset === "Trees & Props") {
+    return "Painterly old-school RPG game asset sheet on plain dark " +
+      "background, Welsh steampunk medieval trees and props in a " +
+      "neat grid, " + idea + ", " + STYLE_LOCK;
+  }
+  if (preset === "Characters") {
+    return "Painterly old-school RPG full-body character concept on " +
+      "plain dark background, " + idea + ", " + STYLE_LOCK_PEOPLE;
+  }
+  if (preset === "Map Art") {
+    return "One single huge painterly old-school RPG area painting, " +
+      "isometric view, " + idea + ", " + STYLE_LOCK;
+  }
+  return idea;
+}
+
+function choosePreset(preset, button) {
+  selectedPreset = preset;
+
+  document.querySelectorAll(".preset").forEach(item => {
+    item.classList.remove("active");
+  });
+  button.classList.add("active");
+
+  const promptBox = document.getElementById("prompt");
+  promptBox.placeholder = PRESET_EXAMPLES[preset] ||
+    "Describe your idea here...";
+
+  updateFinalPrompt();
+}
+
+function currentFullPrompt() {
+  const idea = document.getElementById("prompt").value.trim();
+
+  if (selectedPreset) {
+    return idea ? buildPresetPrompt(selectedPreset, idea) : "";
+  }
+
+
+  return idea
+    ? selectedStudio + ". Style: " + style +
+      ". Image shape: " + ratio + ". " + idea
+    : "";
+}
+
+function updateFinalPrompt() {
+  document.getElementById("finalPrompt").value = currentFullPrompt();
+}
+
+async function copyFinalPrompt() {
+  const box = document.getElementById("finalPrompt");
+  if (!box.value) return;
+
+  try {
+    await navigator.clipboard.writeText(box.value);
+  } catch (error) {
+    box.select();
+    document.execCommand("copy");
+  }
+}
 
 async function createPrompt() {
   const idea = document.getElementById("prompt").value.trim();
@@ -201,10 +367,8 @@ async function createPrompt() {
 
   result.textContent = "Creating your image... Please wait!";
 
-  const fullPrompt =
-    selectedStudio + ". Style: " + style +
-    ". Image shape: " + ratio +
-    ". " + idea;
+  const fullPrompt = currentFullPrompt();
+  updateFinalPrompt();
 
   try {
     const imageUrl = await generateImage(fullPrompt);
