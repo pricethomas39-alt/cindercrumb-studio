@@ -1,0 +1,210 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cindercrumb Studio</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #100d18;
+  color: #f5efff;
+  font-family: Arial, sans-serif;
+}
+header {
+  padding: 25px 20px;
+  background: #191226;
+  border-bottom: 1px solid #50316d;
+}
+.logo {
+  font-size: 25px;
+  font-weight: bold;
+  color: #d69aff;
+}
+header p { color: #b9a9c9; margin-bottom: 0; }
+main { padding: 22px 16px; max-width: 850px; margin: auto; }
+h1 { font-size: 30px; }
+.intro { color: #c5b8d2; line-height: 1.5; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin: 25px 0;
+}
+.card {
+  background: #211831;
+  border: 1px solid #50316d;
+  border-radius: 14px;
+  padding: 18px 12px;
+  cursor: pointer;
+  color: white;
+  text-align: left;
+}
+.card.active {
+  border: 2px solid #ce8aff;
+  background: #302044;
+}
+.card span { font-size: 27px; }
+.card h3 { margin-bottom: 6px; }
+.card p { color: #c5b8d2; font-size: 13px; }
+.panel {
+  background: #1b1426;
+  border: 1px solid #50316d;
+  padding: 20px;
+  border-radius: 15px;
+}
+label { display: block; margin: 16px 0 8px; }
+textarea, select {
+  width: 100%;
+  padding: 13px;
+  border-radius: 9px;
+  border: 1px solid #65427f;
+  background: #100d18;
+  color: white;
+  font-size: 15px;
+}
+textarea { min-height: 120px; resize: vertical; }
+button.generate {
+  width: 100%;
+  margin-top: 18px;
+  padding: 15px;
+  background: #a64de0;
+  border: none;
+  border-radius: 10px;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+}
+#result {
+  margin-top: 15px;
+  color: #d69aff;
+  line-height: 1.5;
+}
+footer {
+  text-align: center;
+  padding: 30px;
+  color: #8f809e;
+  font-size: 12px;
+}
+@media(max-width: 420px) {
+  .grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🔥 CINDERCRUMB STUDIO</div>
+  <p>Your imagination. Our creative playground.</p>
+</header>
+
+<main>
+  <h1>Create something extraordinary.</h1>
+  <p class="intro">
+    Design characters, create game assets and build entire worlds.
+    Your creative journey starts here.
+  </p>
+
+  <h2>Choose your studio</h2>
+
+  <div class="grid">
+    <button class="card active" onclick="choose('Portrait Studio',this)">
+      <span>📸</span>
+      <h3>Portrait Studio</h3>
+      <p>Realistic portraits and photoshoots.</p>
+    </button>
+
+    <button class="card" onclick="choose('Game Assets',this)">
+      <span>🎮</span>
+      <h3>Game Assets</h3>
+      <p>Characters, weapons and objects.</p>
+    </button>
+
+    <button class="card" onclick="choose('World Builder',this)">
+      <span>🌆</span>
+      <h3>World Builder</h3>
+      <p>Locations, environments and worlds.</p>
+    </button>
+
+    <button class="card" onclick="choose('Character Creator',this)">
+      <span>🧑</span>
+      <h3>Character Creator</h3>
+      <p>Bring original characters to life.</p>
+    </button>
+  </div>
+
+  <section class="panel">
+    <h2 id="studioTitle">Portrait Studio</h2>
+
+    <label for="prompt">Describe what you want to create</label>
+    <textarea id="prompt" placeholder="Describe your idea here..."></textarea>
+
+    <label for="style">Creative style</label>
+    <select id="style">
+      <option>Photorealistic</option>
+      <option>Cinematic</option>
+      <option>Cyberpunk</option>
+      <option>Fantasy</option>
+      <option>Anime</option>
+      <option>3D Game Art</option>
+    </select>
+
+    <label for="ratio">Image shape</label>
+    <select id="ratio">
+      <option>Square</option>
+      <option>Portrait</option>
+      <option>Landscape</option>
+      <option>Wide screen</option>
+    </select>
+
+    <button class="generate" onclick="createPrompt()">
+      ✨ Prepare My Creation
+    </button>
+
+    <div id="result">
+      Your creative workspace is ready.
+    </div>
+  </section>
+</main>
+
+<footer>
+  CINDERCRUMB GAMES © 2026 · Built for imagination.
+</footer>
+
+<script>
+let selectedStudio = "Portrait Studio";
+
+function choose(studio, button) {
+  selectedStudio = studio;
+  document.getElementById("studioTitle").textContent = studio;
+
+  document.querySelectorAll(".card").forEach(card => {
+    card.classList.remove("active");
+  });
+
+  button.classList.add("active");
+}
+
+function createPrompt() {
+  const idea = document.getElementById("prompt").value.trim();
+  const style = document.getElementById("style").value;
+  const ratio = document.getElementById("ratio").value;
+  const result = document.getElementById("result");
+
+  if (!idea) {
+    result.textContent = "Add a description of your idea first!";
+    return;
+  }
+
+  result.textContent =
+    "Your creation brief is ready: " +
+    selectedStudio + " | " + style + " | " + ratio +
+    " | " + idea +
+    ". Image generation will be connected in a future update.";
+}
+</script>
+
+</body>
+</html>
