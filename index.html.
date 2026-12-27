@@ -187,23 +187,44 @@ function choose(studio, button) {
   button.classList.add("active");
 }
 
-function createPrompt() {
+
+async function createPrompt() {
   const idea = document.getElementById("prompt").value.trim();
   const style = document.getElementById("style").value;
   const ratio = document.getElementById("ratio").value;
   const result = document.getElementById("result");
 
   if (!idea) {
-    result.textContent = "Add a description of your idea first!";
+    result.textContent = "Add a description first!";
     return;
   }
 
-  result.textContent =
-    "Your creation brief is ready: " +
-    selectedStudio + " | " + style + " | " + ratio +
-    " | " + idea +
-    ". Image generation will be connected in a future update.";
+  result.textContent = "Creating your image... Please wait!";
+
+  const fullPrompt =
+    selectedStudio + ". Style: " + style +
+    ". Image shape: " + ratio +
+    ". " + idea;
+
+  try {
+    const imageUrl = await generateImage(fullPrompt);
+
+    result.innerHTML = "";
+
+    const image = document.createElement("img");
+    image.src = imageUrl;
+    image.alt = "Your Cindercrumb creation";
+    image.style.width = "100%";
+    image.style.marginTop = "15px";
+    image.style.borderRadius = "12px";
+
+    result.appendChild(image);
+
+  } catch (error) {
+    result.textContent = "Image creation failed: " + error.message;
+  }
 }
+
 </script>
 <script>
 const WORKER_URL = "https://rough-truth-f654.pricethomas39.workers.dev";
