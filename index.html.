@@ -205,6 +205,26 @@ function createPrompt() {
     ". Image generation will be connected in a future update.";
 }
 </script>
+<script>
+const WORKER_URL = "https://rough-truth-f654.pricethomas39.workers.dev";
 
+async function generateImage(prompt) {
+  const response = await fetch(WORKER_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ prompt })
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.error || "Image generation failed.");
+  }
+
+  return `data:${result.mimeType};base64,${result.image}`;
+}
+</script>
 </body>
 </html>
