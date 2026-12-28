@@ -211,6 +211,15 @@ button.copy {
       <button type="button" class="preset wide" onclick="choosePreset('Scrolls &amp; UI', this)">📜 Scrolls &amp; UI</button>
     </div>
 
+    <h3>Pixel Art preset</h3>
+    <p class="preset-note">
+      For pixel games. Type the category you want — farm, village,
+      zombie, interior — and it stays that category.
+    </p>
+    <div class="presets">
+      <button type="button" class="preset wide" onclick="choosePreset('Pixel Art', this)">🎮 Pixel Art</button>
+    </div>
+
     <label for="prompt">Describe what you want to create</label>
     <textarea id="prompt" placeholder="Describe your idea here..." oninput="updateFinalPrompt()"></textarea>
 
@@ -326,7 +335,8 @@ const PRESET_EXAMPLES = {
   "Trees & Props": "Example: droopy willow, pine tree, barrels, brass lantern, signpost",
   "Characters": "Example: dwarf smith with brass goggles and a big hammer",
   "Map Art": "Example: Welsh valley village, market square, river and stone bridge",
-  "Scrolls & UI": "Example: blank scrolls in set sizes - big dialogue, medium sign, small label"
+  "Scrolls & UI": "Example: blank scrolls in set sizes - big dialogue, medium sign, small label",
+  "Pixel Art": "Example: farm stuff - hay bales, fences, sheep, tractor, barn"
 };
 
 function buildPresetPrompt(preset, idea) {
@@ -359,13 +369,23 @@ function buildPresetPrompt(preset, idea) {
     return "One single huge painterly old-school RPG area painting, " +
       "isometric view, " + idea + ", " + STYLE_LOCK;
   }
+  if (preset === "Pixel Art") {
+    return "Crisp pixel art game asset, " + idea + ", " +
+      "exactly this category and subject only, do not change it " +
+      "into anything else, chunky visible pixels, limited colour " +
+      "palette, clean pixel clusters, hard pixel edges, retro " +
+      "16-bit game sprite style, plain dark background, " +
+      "no text, no letters, no numbers, no watermark, no UI, " +
+      "not painterly, not photorealistic, not 3D render, " +
+      "not smooth, not blurry, no anti-aliasing";
+  }
   return idea;
 }
 
 function choosePreset(preset, button) {
   selectedPreset = preset;
 
-  document.querySelectorAll(".preset").forEach(item => {
+  document.querySelectorAll(".preset:not(.cine-preset)").forEach(item => {
     item.classList.remove("active");
   });
   button.classList.add("active");
