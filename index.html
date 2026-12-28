@@ -66,6 +66,11 @@ textarea, select {
   font-size: 15px;
 }
 textarea { min-height: 120px; resize: vertical; }
+button.generate:disabled { opacity:.55; cursor:wait; }
+.history{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:6px}
+.history img{width:72px;height:72px;object-fit:cover;border-radius:9px;border:1px solid #65427f;cursor:pointer;flex:0 0 auto}
+.counter{color:#c5b8d2;font-size:14px;margin-top:10px}
+select:disabled{opacity:.45}
 button.generate {
   width: 100%;
   margin-top: 18px;
@@ -233,7 +238,7 @@ button.copy {
       <option>3D Game Art</option>
     </select>
 
-    <label for="ratio">Image shape</label>
+    <p class="preset-note" id="presetControlsNote" hidden>Preset picked: Creative style and Image shape are off, because the preset sets the look.</p><label for="ratio">Image shape</label>
     <select id="ratio" onchange="updateFinalPrompt()">
       <option>Square</option>
       <option>Portrait</option>
@@ -246,13 +251,16 @@ button.copy {
     <textarea id="finalPrompt" readonly placeholder="Pick a preset and type an idea. The full prompt will show here."></textarea>
     <button type="button" class="copy" onclick="copyFinalPrompt()">Copy final prompt</button>
 
-    <button class="generate" onclick="createPrompt()">
+    <button class="generate" id="generateBtn" onclick="createPrompt()">
       ✨ Prepare My Creation
     </button>
 
     <div id="result">
       Your creative workspace is ready.
     </div>
+    <p class="counter" id="genCounter"></p>
+    <h3>Recent creations</h3>
+    <div class="history" id="history"></div>
   </section>
 
   <section class="panel cine-panel" id="cinePanel" hidden>
@@ -280,8 +288,8 @@ button.copy {
     <textarea id="cineFinalPrompt" readonly placeholder="Describe your character and the full prompt will show here."></textarea>
     <button type="button" class="copy" onclick="copyCinePrompt()">Copy final prompt</button>
     <button type="button" class="copy" onclick="saveCinePrompt()">Save prompt to collection</button>
-    <button class="generate" onclick="createCine()">🎬 Create Six-Shot Collage</button>
-    <div id="cineResult">Your cinematic workspace is ready.</div>
+    <button class="generate" id="cineGenerateBtn" onclick="createCine()">🎬 Create Six-Shot Collage</button>
+    <div id="cineResult">Your cinematic workspace is ready.</div><p class="counter" id="cineCounter"></p>
     <h3>Saved prompt collections</h3>
     <div id="cineSaved"></div>
   </section>
@@ -339,35 +347,41 @@ const PRESET_EXAMPLES = {
   "Pixel Art": "Example: farm stuff - hay bales, fences, sheep, tractor, barn"
 };
 
+const BLANK_SURFACES = ", blank unlettered signboards, plain blank labels, empty poster boards, no writing anywhere";
+function antiTextScrub(idea) {
+  return /\b(sign|signboard|poster|book|label|shop|signpost)\b/i.test(idea)
+    ? ", every sign, poster, book and label is completely blank with no writing on it" : "";
+}
 function buildPresetPrompt(preset, idea) {
+  const anti = BLANK_SURFACES + antiTextScrub(idea);
   if (preset === "RPG Hex") {
     return "Painterly old-school RPG hexagon diorama island, " +
-      "isometric view, " + idea + ", " + STYLE_LOCK;
+      "isometric view, " + idea + ", " + STYLE_LOCK + anti;
   }
   if (preset === "Buildings") {
     return "Painterly old-school RPG game asset sheet on plain dark " +
       "background, Welsh steampunk medieval village buildings in a " +
-      "neat grid, " + idea + ", " + STYLE_LOCK;
+      "neat grid, " + idea + ", " + STYLE_LOCK + anti;
   }
   if (preset === "Trees & Props") {
     return "Painterly old-school RPG game asset sheet on plain dark " +
       "background, Welsh steampunk medieval trees and props in a " +
-      "neat grid, " + idea + ", " + STYLE_LOCK;
+      "neat grid, " + idea + ", " + STYLE_LOCK + anti;
   }
   if (preset === "Characters") {
     return "Painterly old-school RPG full-body character concept on " +
-      "plain dark background, " + idea + ", " + STYLE_LOCK_PEOPLE;
+      "plain dark background, " + idea + ", " + STYLE_LOCK_PEOPLE + anti;
   }
   if (preset === "Scrolls & UI") {
     return "Painterly old-school RPG game asset sheet on plain dark " +
       "background, blank parchment scrolls asset sheet, " + idea +
       ", each scroll with rolled parchment ends left and right and " +
       "deep red ribbons hanging, completely blank parchment centres, " +
-      "flat front view, " + STYLE_LOCK;
+      "flat front view, " + STYLE_LOCK + anti;
   }
   if (preset === "Map Art") {
     return "One single huge painterly old-school RPG area painting, " +
-      "isometric view, " + idea + ", " + STYLE_LOCK;
+      "isometric view, " + idea + ", " + STYLE_LOCK + anti;
   }
   if (preset === "Pixel Art") {
     return "Crisp pixel art game asset, " + idea + ", " +
@@ -377,7 +391,7 @@ function buildPresetPrompt(preset, idea) {
       "16-bit game sprite style, plain dark background, " +
       "no text, no letters, no numbers, no watermark, no UI, " +
       "not painterly, not photorealistic, not 3D render, " +
-      "not smooth, not blurry, no anti-aliasing";
+      "not smooth, not blurry, no anti-aliasing" + anti;
   }
   return idea;
 }
@@ -394,6 +408,9 @@ function choosePreset(preset, button) {
   promptBox.placeholder = PRESET_EXAMPLES[preset] ||
     "Describe your idea here...";
 
+  document.getElementById("style").disabled = !!preset;
+  document.getElementById("ratio").disabled = !!preset;
+  document.getElementById("presetControlsNote").hidden = !preset;
   updateFinalPrompt();
 }
 
@@ -409,7 +426,7 @@ function currentFullPrompt() {
   const ratio = document.getElementById("ratio").value;
   return idea
     ? selectedStudio + ". Style: " + style +
-      ". Image shape: " + ratio + ". " + idea
+      ". Image shape: " + ratio + ". " + idea + antiTextScrub(idea) + ", no text, no letters, no numbers, no watermark"
     : "";
 }
 
@@ -440,28 +457,17 @@ async function createPrompt() {
     return;
   }
 
-  result.textContent = "Creating your image... Please wait!";
-
   const fullPrompt = currentFullPrompt();
   updateFinalPrompt();
-
+  setGenerating(true);
+  result.textContent = "Making your image... Please wait!";
   try {
     const imageUrl = await generateImage(fullPrompt);
-
-    result.innerHTML = "";
-
-    const image = document.createElement("img");
-    image.src = imageUrl;
-    image.alt = "Your Cindercrumb creation";
-    image.style.width = "100%";
-    image.style.marginTop = "15px";
-    image.style.borderRadius = "12px";
-
-    result.appendChild(image);
-
+    showResult(result, imageUrl, selectedPreset || selectedStudio);
+    saveHistory(imageUrl, fullPrompt, selectedPreset || selectedStudio);
   } catch (error) {
-    result.textContent = "Image creation failed: " + error.message;
-  }
+    result.textContent = friendlyError(error);
+  } finally { setGenerating(false); }
 }
 
 </script>
@@ -504,7 +510,7 @@ function buildCinePrompt(){
     (mood ? "Mood and story: " + mood + ". " : "") +
     "Each panel is genuinely distinct with a different pose, a different camera angle, a different outfit and a different environment: " +
     CINE_PANELS.join("; ") + ". " +
-    "Photorealistic, consistent character identity across all six panels, no text, no letters, no numbers, no watermark, no captions, no panel labels.";
+    "Photorealistic" + antiTextScrub(character + " " + mood) + ", consistent character identity across all six panels, no text, no letters, no numbers, no watermark, no captions, no panel labels.";
 }
 function updateCinePrompt(){
   document.getElementById("cineFinalPrompt").value = buildCinePrompt();
@@ -558,22 +564,98 @@ async function createCine(){
   const prompt=buildCinePrompt();
   if(!prompt){ result.textContent="Describe your character first!"; return; }
   updateCinePrompt();
-  result.textContent="Creating your six-shot collage... Please wait!";
+  setGenerating(true);
+  result.textContent="Making your six-shot collage... Please wait!";
   try{
     const imageUrl=await generateImage(prompt);
-    result.innerHTML="";
-    const image=document.createElement("img");
-    image.src=imageUrl; image.alt="Your six-shot cinematic collage";
-    image.style.width="100%"; image.style.marginTop="15px"; image.style.borderRadius="12px";
-    result.appendChild(image);
-  }catch(error){ result.textContent="Image creation failed: "+error.message; }
+    showResult(result, imageUrl, "Cinematic Creator");
+    saveHistory(imageUrl, prompt, "Cinematic Creator");
+  }catch(error){ result.textContent=friendlyError(error); }
+  finally{ setGenerating(false); }
 }
 renderCineSaved();
+</script>
+
+<script>
+// Quick wins: lock, counter, download, history
+let generating=false;
+function setGenerating(on){
+  generating=on;
+  [["generateBtn","✨ Prepare My Creation"],["cineGenerateBtn","🎬 Create Six-Shot Collage"]].forEach(([id,label])=>{
+    const b=document.getElementById(id); if(!b)return;
+    b.disabled=on; b.textContent=on?"⏳ Making…":label;
+  });
+}
+function todayKey(){ return new Date().toISOString().slice(0,10); }
+function genCount(){
+  try{ const d=JSON.parse(localStorage.getItem("cindercrumb-gen-counter")||"{}");
+    return d.date===todayKey()?d.count:0; }catch(e){ return 0; }
+}
+function bumpCounter(){
+  const n=genCount()+1;
+  localStorage.setItem("cindercrumb-gen-counter",JSON.stringify({date:todayKey(),count:n}));
+  renderCounter();
+}
+function renderCounter(){
+  const t="Images made today on this device: "+genCount();
+  ["genCounter","cineCounter"].forEach(id=>{const e=document.getElementById(id); if(e)e.textContent=t;});
+}
+function friendlyError(error){
+  const m=(error&&error.message||"").toLowerCase();
+  if(m.includes("quota")||m.includes("limit")||m.includes("neuron")) return "Today's free image allowance looks used up. It resets at midnight.";
+  if(m.includes("failed to fetch")||m.includes("network")) return "Could not reach the image maker. Check connection, then try again.";
+  return "Image creation failed. Please try again in a moment.";
+}
+function downloadName(kind){
+  return "cindercrumb-"+kind.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+todayKey()+".png";
+}
+function showResult(result,imageUrl,kind){
+  result.innerHTML="";
+  const image=document.createElement("img");
+  image.src=imageUrl; image.alt="Your Cindercrumb creation";
+  image.style.width="100%"; image.style.marginTop="15px"; image.style.borderRadius="12px";
+  const dl=document.createElement("a");
+  dl.href=imageUrl; dl.download=downloadName(kind).replace(/\.png$/, imageUrl.startsWith("data:image/jpeg")?".jpg":".png"); dl.textContent="⬇ Download image";
+  dl.className="copy"; dl.style.display="block"; dl.style.textAlign="center"; dl.style.textDecoration="none";
+  result.append(image,dl);
+}
+const HISTORY_KEY="cindercrumb-history-v1";
+function historyList(){ try{return JSON.parse(localStorage.getItem(HISTORY_KEY))||[];}catch(e){return [];} }
+function saveHistory(imageUrl,prompt,kind){
+  const img=new Image();
+  img.onload=()=>{
+    const scale=Math.min(1,768/Math.max(img.width,img.height));
+    const c=document.createElement("canvas");
+    c.width=Math.round(img.width*scale); c.height=Math.round(img.height*scale);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    const thumb=c.toDataURL("image/jpeg",0.82);
+    const list=historyList();
+    list.unshift({image:thumb,prompt:prompt,kind:kind,saved:new Date().toISOString()});
+    try{ localStorage.setItem(HISTORY_KEY,JSON.stringify(list.slice(0,10))); }
+    catch(e){ try{localStorage.setItem(HISTORY_KEY,JSON.stringify(list.slice(0,4)));}catch(_){} }
+    renderHistory();
+  };
+  img.src=imageUrl;
+}
+function renderHistory(){
+  const wrap=document.getElementById("history"); if(!wrap)return;
+  wrap.innerHTML="";
+  const list=historyList();
+  if(!list.length){ wrap.innerHTML="<p class='preset-note'>Nothing yet. Your last 10 creations will sit here.</p>"; return; }
+  list.forEach(item=>{
+    const im=document.createElement("img");
+    im.src=item.image; im.alt=item.kind||"Creation"; im.title=item.prompt||"";
+    im.onclick=()=>showResult(document.getElementById("result"),item.image,item.kind||"creation");
+    wrap.appendChild(im);
+  });
+}
+renderCounter(); renderHistory();
 </script>
 <script>
 const WORKER_URL = "https://rough-truth-f654.pricethomas39.workers.dev";
 
 async function generateImage(prompt) {
+  bumpCounter();
   const response = await fetch(WORKER_URL, {
     method: "POST",
     headers: {
