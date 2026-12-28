@@ -118,6 +118,8 @@ footer {
   background: #302044;
 }
 .preset.wide { grid-column: 1 / -1; }
+.matrix-btn{min-height:54px;font-size:15px}
+.matrix-status{color:#d69aff;font-weight:bold}
 #finalPrompt {
   min-height: 84px;
   font-size: 13px;
@@ -199,6 +201,27 @@ button.copy {
   <section class="panel">
     <h2 id="studioTitle">Portrait Studio</h2>
 
+
+    <h3>🎛️ Category × Style</h3>
+    <p class="preset-note">Pick <b>what it is</b>, then <b>how it looks</b>. The category stays locked — a farm stays a farm.</p>
+    <p class="preset-note"><b>1. Category</b></p>
+    <div class="presets" id="matrixCategories">
+      <button type="button" class="preset matrix-btn" data-cat="Farm" onclick="chooseCategory('Farm',this)">🚜 Farm</button>
+      <button type="button" class="preset matrix-btn" data-cat="Village" onclick="chooseCategory('Village',this)">🏘️ Village</button>
+      <button type="button" class="preset matrix-btn" data-cat="Zombie" onclick="chooseCategory('Zombie',this)">🧟 Zombie</button>
+      <button type="button" class="preset matrix-btn" data-cat="Interior" onclick="chooseCategory('Interior',this)">🪟 Interior</button>
+      <button type="button" class="preset matrix-btn" data-cat="Characters" onclick="chooseCategory('Characters',this)">🧙 Characters</button>
+      <button type="button" class="preset matrix-btn" data-cat="Props" onclick="chooseCategory('Props',this)">🛢️ Props</button>
+      <button type="button" class="preset matrix-btn wide" data-cat="UI" onclick="chooseCategory('UI',this)">📜 UI &amp; Scrolls</button>
+    </div>
+    <p class="preset-note"><b>2. Style</b></p>
+    <div class="presets" id="matrixStyles">
+      <button type="button" class="preset matrix-btn" data-style="Pixel" onclick="chooseMatrixStyle('Pixel',this)">🎮 Pixel</button>
+      <button type="button" class="preset matrix-btn" data-style="Painterly" onclick="chooseMatrixStyle('Painterly',this)">🖌️ Painterly</button>
+      <button type="button" class="preset matrix-btn" data-style="Real Life" onclick="chooseMatrixStyle('Real Life',this)">📸 Real Life</button>
+      <button type="button" class="preset matrix-btn" data-style="Cinematic" onclick="chooseMatrixStyle('Cinematic',this)">🎬 Cinematic</button>
+    </div>
+    <p class="preset-note matrix-status" id="matrixStatus">Or use a preset below instead.</p>
 
     <h3>RPG presets</h3>
     <p class="preset-note">
@@ -337,6 +360,77 @@ const STYLE_LOCK_PEOPLE =
   "no text, no letters, no numbers, no UI, not polygonal, " +
   "not cartoon, not 3D render";
 
+
+let selectedCategory = "";
+let selectedMatrixStyle = "";
+const MATRIX_CATEGORIES = {
+  "Farm": {recipe:"farm game asset sheet on plain dark background, neat grid of separate farm items, fences, hay bales, crops, coop, barn pieces", guard:"farm items only, no village street, no town, no interior room, no zombies", example:"Example: hay bales, fences, sheep, carrot beds, hen coop"},
+  "Village": {recipe:"one Welsh village scene, organised street of stone cottages, chapel, paths and fences, whole village in one picture", guard:"one village scene only, no interior room, no single character portrait, no farm asset grid", example:"Example: Welsh valley village at dusk, chapel on hill, stone cottages"},
+  "Zombie": {recipe:"zombie game character asset sheet on plain dark background, neat grid of separate full-body zombies in different poses", guard:"zombies only, no living heroes, no village scene, no interior room", example:"Example: normal, fast, fat exploding and jumping zombies"},
+  "Interior": {recipe:"inside one single room, whole interior in one picture, walls floor furniture and window light, viewed from inside the room", guard:"interior only, inside one room, no exterior, no village, no street, no outdoor scene", example:"Example: boarded-up village shop holdout, shelves, lantern, crates"},
+  "Characters": {recipe:"full-body character concept on plain dark background, one character standing, whole body visible head to feet", guard:"one character only, no crowd, no village scene, no interior room", example:"Example: Welsh shopkeeper with apron holding a lantern"},
+  "Props": {recipe:"game props asset sheet on plain dark background, neat grid of separate objects, barrels crates lanterns tools and furniture pieces", guard:"props and objects only, no people, no buildings, no village scene", example:"Example: barrels, crates, brass lantern, hay bale, wooden signpost with blank board"},
+  "UI": {recipe:"game UI asset sheet on plain dark background, blank scrolls plaques buttons and frames in set sizes, flat front view, completely blank centres", guard:"blank UI pieces only, no scenery, no people, no writing on any piece", example:"Example: big dialogue scroll, medium sign scroll, small label scroll"}
+};
+const MATRIX_STYLES = {
+  "Pixel":"crisp pixel art, chunky visible pixels, limited colour palette, clean pixel clusters, hard pixel edges, retro 16-bit game sprite style, not painterly, not photorealistic, not 3D render, not smooth, not blurry, no anti-aliasing",
+  "Painterly":null,
+  "Real Life":"photorealistic real-life photography, natural light, real materials and textures, sharp photographic detail, not cartoon, not pixel art, not illustration",
+  "Cinematic":"cinematic film still, dramatic soft key light, shallow depth of field, film grain, anamorphic feel, moody colour grading, not cartoon, not pixel art"
+};
+function matrixActive(){ return !!(selectedCategory && selectedMatrixStyle); }
+function currentKind(){ return matrixActive() ? selectedCategory+" "+selectedMatrixStyle : (selectedPreset || selectedStudio); }
+function buildMatrixPrompt(idea){
+  const cat = MATRIX_CATEGORIES[selectedCategory];
+  const subject = idea || cat.example.replace(/^Example: /,"");
+  const style = selectedMatrixStyle==="Painterly"
+    ? (selectedCategory==="Characters" ? STYLE_LOCK_PEOPLE : STYLE_LOCK)
+    : MATRIX_STYLES[selectedMatrixStyle];
+  return cat.recipe + ", " + subject + ", exactly this category and subject only, " +
+    "do not change it into anything else, " + cat.guard + ", " + style +
+    ", no text, no letters, no numbers, no watermark, no UI text" +
+    BLANK_SURFACES + antiTextScrub(subject);
+}
+function refreshMatrix(){
+  const status=document.getElementById("matrixStatus");
+  if(matrixActive()){
+    status.textContent="Making: "+selectedCategory+" × "+selectedMatrixStyle+". Category locked.";
+    document.getElementById("prompt").placeholder=MATRIX_CATEGORIES[selectedCategory].example;
+    document.getElementById("style").disabled=true;
+    document.getElementById("ratio").disabled=true;
+    document.getElementById("presetControlsNote").hidden=false;
+  } else if(selectedCategory || selectedMatrixStyle){
+    status.textContent="Picked "+(selectedCategory||selectedMatrixStyle)+" — now pick the other one.";
+    document.getElementById("style").disabled=true;
+    document.getElementById("ratio").disabled=true;
+    document.getElementById("presetControlsNote").hidden=false;
+  } else {
+    status.textContent="Or use a preset below instead.";
+  }
+  updateFinalPrompt();
+}
+function chooseCategory(cat,button){
+  selectedCategory = selectedCategory===cat ? "" : cat;
+  selectedPreset="";
+  document.querySelectorAll("#matrixCategories .matrix-btn").forEach(b=>b.classList.toggle("active",b.dataset.cat===selectedCategory));
+  document.querySelectorAll(".preset:not(.cine-preset):not(.matrix-btn)").forEach(b=>b.classList.remove("active"));
+  if(!matrixActive() && !selectedCategory && !selectedMatrixStyle){ document.getElementById("style").disabled=false; document.getElementById("ratio").disabled=false; document.getElementById("presetControlsNote").hidden=true; }
+  refreshMatrix();
+}
+function chooseMatrixStyle(style,button){
+  selectedMatrixStyle = selectedMatrixStyle===style ? "" : style;
+  selectedPreset="";
+  document.querySelectorAll("#matrixStyles .matrix-btn").forEach(b=>b.classList.toggle("active",b.dataset.style===selectedMatrixStyle));
+  document.querySelectorAll(".preset:not(.cine-preset):not(.matrix-btn)").forEach(b=>b.classList.remove("active"));
+  if(!matrixActive() && !selectedCategory && !selectedMatrixStyle){ document.getElementById("style").disabled=false; document.getElementById("ratio").disabled=false; document.getElementById("presetControlsNote").hidden=true; }
+  refreshMatrix();
+}
+function clearMatrix(){
+  selectedCategory=""; selectedMatrixStyle="";
+  document.querySelectorAll(".matrix-btn").forEach(b=>b.classList.remove("active"));
+  const st=document.getElementById("matrixStatus"); if(st)st.textContent="Or use a preset below instead.";
+}
+
 const PRESET_EXAMPLES = {
   "RPG Hex": "Example: chapel hill with graveyard and brass lanterns",
   "Buildings": "Example: stone cottage, timber inn, smithy with glowing forge",
@@ -397,6 +491,7 @@ function buildPresetPrompt(preset, idea) {
 }
 
 function choosePreset(preset, button) {
+  clearMatrix();
   selectedPreset = preset;
 
   document.querySelectorAll(".preset:not(.cine-preset)").forEach(item => {
@@ -416,7 +511,7 @@ function choosePreset(preset, button) {
 
 function currentFullPrompt() {
   const idea = document.getElementById("prompt").value.trim();
-
+  if (matrixActive()) return buildMatrixPrompt(idea);
   if (selectedPreset) {
     return idea ? buildPresetPrompt(selectedPreset, idea) : "";
   }
@@ -452,7 +547,11 @@ async function createPrompt() {
   const ratio = document.getElementById("ratio").value;
   const result = document.getElementById("result");
 
-  if (!idea) {
+  if ((selectedCategory || selectedMatrixStyle) && !matrixActive()) {
+    result.textContent = "Pick a category AND a style first!";
+    return;
+  }
+  if (!idea && !matrixActive()) {
     result.textContent = "Add a description first!";
     return;
   }
@@ -463,8 +562,8 @@ async function createPrompt() {
   result.textContent = "Making your image... Please wait!";
   try {
     const imageUrl = await generateImage(fullPrompt);
-    showResult(result, imageUrl, selectedPreset || selectedStudio);
-    saveHistory(imageUrl, fullPrompt, selectedPreset || selectedStudio);
+    showResult(result, imageUrl, currentKind());
+    saveHistory(imageUrl, fullPrompt, currentKind());
   } catch (error) {
     result.textContent = friendlyError(error);
   } finally { setGenerating(false); }
