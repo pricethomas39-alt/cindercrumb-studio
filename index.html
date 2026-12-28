@@ -135,6 +135,12 @@ button.copy {
 @media(max-width: 420px) {
   .grid { grid-template-columns: 1fr 1fr; }
 }
+
+.cine-panel{margin-top:22px}
+.cine-panel[hidden]{display:none}
+.saved-item{background:#100d18;border:1px solid #65427f;border-radius:10px;padding:12px;margin-top:10px}
+.saved-item p{color:#d8c9ea;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.saved-item button{min-height:44px;margin-right:8px;padding:10px 14px;background:#302044;border:1px solid #a64de0;border-radius:9px;color:white;font-weight:bold;cursor:pointer}
 </style>
 </head>
 <body>
@@ -177,6 +183,12 @@ button.copy {
       <h3>Character Creator</h3>
       <p>Bring original characters to life.</p>
     </button>
+
+    <button class="card" onclick="choose('Cinematic Creator',this)">
+      <span>🎬</span>
+      <h3>Cinematic Creator</h3>
+      <p>Six-shot cinematic collages and storyboards.</p>
+    </button>
   </div>
 
   <section class="panel">
@@ -196,6 +208,7 @@ button.copy {
       <button type="button" class="preset" onclick="choosePreset('Trees &amp; Props', this)">🌲 Trees &amp; Props</button>
       <button type="button" class="preset" onclick="choosePreset('Characters', this)">🧙 Characters</button>
       <button type="button" class="preset" onclick="choosePreset('Map Art', this)">🗺️ Map Art</button>
+      <button type="button" class="preset wide" onclick="choosePreset('Scrolls &amp; UI', this)">📜 Scrolls &amp; UI</button>
     </div>
 
     <label for="prompt">Describe what you want to create</label>
@@ -232,6 +245,37 @@ button.copy {
       Your creative workspace is ready.
     </div>
   </section>
+
+  <section class="panel cine-panel" id="cinePanel" hidden>
+    <h2>🎬 Cinematic Creator</h2>
+    <p class="preset-note">One image, six shots. Same character in every panel — different pose, camera angle, outfit and environment each time. Separate from the RPG tools.</p>
+    <h3>Cinematic presets</h3>
+    <div class="presets">
+      <button type="button" class="preset cine-preset active" onclick="chooseCinePreset('Cinematic Portraits',this)">🎞️ Cinematic Portraits</button>
+      <button type="button" class="preset cine-preset" onclick="chooseCinePreset('Fashion Editorial',this)">👗 Fashion Editorial</button>
+      <button type="button" class="preset cine-preset" onclick="chooseCinePreset('Urban Night',this)">🌃 Urban Night</button>
+      <button type="button" class="preset cine-preset" onclick="chooseCinePreset('Character Photography',this)">📷 Character Photography</button>
+    </div>
+    <label for="cineCharacter">Your character (kept identical in all six panels)</label>
+    <textarea id="cineCharacter" placeholder="Example: woman in her 30s, long dark curly hair, green eyes, freckles, small scar on left cheek" oninput="updateCinePrompt()"></textarea>
+    <label for="cineMood">Mood / story (optional)</label>
+    <textarea id="cineMood" placeholder="Example: a lone traveller crossing a neon city at night, hopeful but tired" oninput="updateCinePrompt()"></textarea>
+    <label for="cineLayout">Collage layout</label>
+    <select id="cineLayout" onchange="updateCinePrompt()">
+      <option value="portrait">Portrait (2 columns x 3 rows)</option>
+      <option value="landscape">Landscape (3 columns x 2 rows)</option>
+      <option value="square">Square (3 columns x 2 rows, square panels)</option>
+    </select>
+    <p class="preset-note">Note: layout is written into the prompt. The image connection takes a prompt only, so exact shape is guided, not guaranteed.</p>
+    <label for="cineFinalPrompt">Final prompt that will be sent</label>
+    <textarea id="cineFinalPrompt" readonly placeholder="Describe your character and the full prompt will show here."></textarea>
+    <button type="button" class="copy" onclick="copyCinePrompt()">Copy final prompt</button>
+    <button type="button" class="copy" onclick="saveCinePrompt()">Save prompt to collection</button>
+    <button class="generate" onclick="createCine()">🎬 Create Six-Shot Collage</button>
+    <div id="cineResult">Your cinematic workspace is ready.</div>
+    <h3>Saved prompt collections</h3>
+    <div id="cineSaved"></div>
+  </section>
 </main>
 
 <footer>
@@ -250,6 +294,7 @@ function choose(studio, button) {
   });
 
   button.classList.add("active");
+  document.getElementById("cinePanel").hidden = studio !== "Cinematic Creator";
   updateFinalPrompt();
 }
 
@@ -280,7 +325,8 @@ const PRESET_EXAMPLES = {
   "Buildings": "Example: stone cottage, timber inn, smithy with glowing forge",
   "Trees & Props": "Example: droopy willow, pine tree, barrels, brass lantern, signpost",
   "Characters": "Example: dwarf smith with brass goggles and a big hammer",
-  "Map Art": "Example: Welsh valley village, market square, river and stone bridge"
+  "Map Art": "Example: Welsh valley village, market square, river and stone bridge",
+  "Scrolls & UI": "Example: blank scrolls in set sizes - big dialogue, medium sign, small label"
 };
 
 function buildPresetPrompt(preset, idea) {
@@ -301,6 +347,13 @@ function buildPresetPrompt(preset, idea) {
   if (preset === "Characters") {
     return "Painterly old-school RPG full-body character concept on " +
       "plain dark background, " + idea + ", " + STYLE_LOCK_PEOPLE;
+  }
+  if (preset === "Scrolls & UI") {
+    return "Painterly old-school RPG game asset sheet on plain dark " +
+      "background, blank parchment scrolls asset sheet, " + idea +
+      ", each scroll with rolled parchment ends left and right and " +
+      "deep red ribbons hanging, completely blank parchment centres, " +
+      "flat front view, " + STYLE_LOCK;
   }
   if (preset === "Map Art") {
     return "One single huge painterly old-school RPG area painting, " +
@@ -332,6 +385,8 @@ function currentFullPrompt() {
   }
 
 
+  const style = document.getElementById("style").value;
+  const ratio = document.getElementById("ratio").value;
   return idea
     ? selectedStudio + ". Style: " + style +
       ". Image shape: " + ratio + ". " + idea
@@ -389,6 +444,111 @@ async function createPrompt() {
   }
 }
 
+</script>
+
+<script>
+// ===== Cinematic Creator (separate from RPG tools) =====
+let cinePreset = "Cinematic Portraits";
+const CINE_KEY = "cindercrumb-cinematic-prompts-v1";
+const CINE_STYLES = {
+  "Cinematic Portraits": "cinematic portrait photography, dramatic soft key light, shallow depth of field, film grain, anamorphic feel",
+  "Fashion Editorial": "high-fashion editorial photography, bold styling, studio and location mix, magazine cover quality",
+  "Urban Night": "urban night photography, neon signs, wet streets, city bokeh, moody blue and amber light",
+  "Character Photography": "character photography, expressive storytelling portraits, natural light mixed with practical lights"
+};
+const CINE_PANELS = [
+  "Panel 1: extreme close-up face shot, straight-on camera, neutral expression, plain dark top, plain studio backdrop",
+  "Panel 2: low-angle full-body shot looking up, walking toward camera mid-stride, long coat outfit, rain-soaked city street",
+  "Panel 3: high-angle overhead shot, seated pose looking up at camera, elegant evening outfit, marble staircase setting",
+  "Panel 4: side-profile medium shot, camera at shoulder height, turning head over shoulder, casual streetwear outfit, cafe window light",
+  "Panel 5: wide environmental shot from far away, standing small in frame with arms crossed, formal suit outfit, rooftop at dusk",
+  "Panel 6: over-the-shoulder close shot from behind at an angle, laughing candid pose, cosy knitwear outfit, warm indoor fireplace setting"
+];
+function chooseCinePreset(preset, button){
+  cinePreset = preset;
+  document.querySelectorAll(".cine-preset").forEach(b=>b.classList.remove("active"));
+  button.classList.add("active");
+  updateCinePrompt();
+}
+function buildCinePrompt(){
+  const character = document.getElementById("cineCharacter").value.trim();
+  if(!character) return "";
+  const mood = document.getElementById("cineMood").value.trim();
+  const layout = document.getElementById("cineLayout").value;
+  const grid = layout==="portrait" ? "portrait layout, 2 columns by 3 rows" :
+               layout==="landscape" ? "landscape layout, 3 columns by 2 rows" :
+               "square layout, 3 columns by 2 rows with square panels";
+  return "Six-shot cinematic photography collage in ONE single image, clean " + grid +
+    " grid with thin dark dividers between panels. " + CINE_STYLES[cinePreset] + ". " +
+    "The SAME character appears in all six panels with consistent identity: identical face, identical hair, identical age and identical distinguishing features in every panel. Character: " + character + ". " +
+    (mood ? "Mood and story: " + mood + ". " : "") +
+    "Each panel is genuinely distinct with a different pose, a different camera angle, a different outfit and a different environment: " +
+    CINE_PANELS.join("; ") + ". " +
+    "Photorealistic, consistent character identity across all six panels, no text, no letters, no numbers, no watermark, no captions, no panel labels.";
+}
+function updateCinePrompt(){
+  document.getElementById("cineFinalPrompt").value = buildCinePrompt();
+}
+async function copyCinePrompt(){
+  const box = document.getElementById("cineFinalPrompt");
+  if(!box.value) return;
+  try{ await navigator.clipboard.writeText(box.value); }
+  catch(e){ box.select(); document.execCommand("copy"); }
+}
+function cineSavedList(){
+  try{ return JSON.parse(localStorage.getItem(CINE_KEY)) || []; }catch(e){ return []; }
+}
+function saveCinePrompt(){
+  const prompt = buildCinePrompt();
+  if(!prompt) return;
+  const list = cineSavedList();
+  list.unshift({preset:cinePreset, character:document.getElementById("cineCharacter").value, mood:document.getElementById("cineMood").value, layout:document.getElementById("cineLayout").value, prompt:prompt, saved:new Date().toISOString()});
+  localStorage.setItem(CINE_KEY, JSON.stringify(list));
+  renderCineSaved();
+}
+function loadCinePrompt(i){
+  const item = cineSavedList()[i]; if(!item) return;
+  cinePreset = item.preset;
+  document.querySelectorAll(".cine-preset").forEach(b=>b.classList.toggle("active", b.textContent.includes(item.preset.split(" ")[0]) && b.getAttribute("onclick").includes(item.preset)));
+  document.getElementById("cineCharacter").value = item.character || "";
+  document.getElementById("cineMood").value = item.mood || "";
+  document.getElementById("cineLayout").value = item.layout || "portrait";
+  updateCinePrompt();
+}
+function deleteCinePrompt(i){
+  const list = cineSavedList(); list.splice(i,1);
+  localStorage.setItem(CINE_KEY, JSON.stringify(list));
+  renderCineSaved();
+}
+function renderCineSaved(){
+  const wrap = document.getElementById("cineSaved");
+  const list = cineSavedList();
+  wrap.innerHTML = list.length ? "" : "<p class='preset-note'>No saved cinematic prompts yet.</p>";
+  list.forEach((item,i)=>{
+    const div=document.createElement("div"); div.className="saved-item";
+    const title=document.createElement("b"); title.textContent=item.preset+" · "+item.layout;
+    const p=document.createElement("p"); p.textContent=item.prompt;
+    const load=document.createElement("button"); load.textContent="Load"; load.onclick=()=>loadCinePrompt(i);
+    const del=document.createElement("button"); del.textContent="Delete"; del.onclick=()=>deleteCinePrompt(i);
+    div.append(title,p,load,del); wrap.appendChild(div);
+  });
+}
+async function createCine(){
+  const result=document.getElementById("cineResult");
+  const prompt=buildCinePrompt();
+  if(!prompt){ result.textContent="Describe your character first!"; return; }
+  updateCinePrompt();
+  result.textContent="Creating your six-shot collage... Please wait!";
+  try{
+    const imageUrl=await generateImage(prompt);
+    result.innerHTML="";
+    const image=document.createElement("img");
+    image.src=imageUrl; image.alt="Your six-shot cinematic collage";
+    image.style.width="100%"; image.style.marginTop="15px"; image.style.borderRadius="12px";
+    result.appendChild(image);
+  }catch(error){ result.textContent="Image creation failed: "+error.message; }
+}
+renderCineSaved();
 </script>
 <script>
 const WORKER_URL = "https://rough-truth-f654.pricethomas39.workers.dev";
